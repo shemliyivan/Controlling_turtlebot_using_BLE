@@ -7,7 +7,6 @@ import 'presentation/teleop_screen.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Composition Root: конструюємо граф залежностей
   final IBleTransport bleTransport = BleTransportService();
   final TeleopController teleopController = TeleopController(bleTransport);
 

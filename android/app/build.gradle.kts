@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.turtlebot_ble_controller"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

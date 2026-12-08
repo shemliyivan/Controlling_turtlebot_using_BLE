@@ -36,7 +36,9 @@ class TeleopScreen extends StatelessWidget {
             children: [
               _buildTelemetryBanner(),
               if (!controller.isConnected) Expanded(child: _buildDeviceList()),
-              if (controller.isConnected)
+              if (controller.isConnected) ...[
+                const SizedBox(height: 16),
+                _buildSpeedControlButton(),
                 Expanded(
                   child: Center(
                     child: Joystick(
@@ -47,10 +49,39 @@ class TeleopScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildSpeedControlButton() {
+    final double mult = controller.speedMultiplier;
+    Color buttonColor = Colors.blueAccent;
+    if (mult <= 0.25) buttonColor = Colors.teal;
+    if (mult >= 1.0) buttonColor = Colors.deepOrangeAccent;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      child: SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: buttonColor,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          icon: const Icon(Icons.speed),
+          label: Text(
+            'Швидкість: ${controller.speedModeLabel}',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          onPressed: controller.cycleSpeed,
+        ),
+      ),
     );
   }
 
@@ -72,11 +103,21 @@ class TeleopScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Пакет BLE: ${cmd.toProtocolString().trim()}',
+            'TX (Відправлено): ${cmd.toProtocolString().trim()}',
             style: const TextStyle(
               color: Colors.white70,
               fontFamily: 'monospace',
-              fontSize: 16,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'RX (Фідбек ROS 2): ${controller.robotFeedback}',
+            style: const TextStyle(
+              color: Colors.cyanAccent,
+              fontFamily: 'monospace',
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
             ),
           ),
         ],
@@ -92,7 +133,7 @@ class TeleopScreen extends StatelessWidget {
         if (devices.isEmpty) {
           return const Center(
             child: Text(
-              'Натисни іконку пошуку зверху, щоб знайти робота або ноутбук',
+              'Натисни іконку пошуку зверху, щоб знайти робота або симулятор',
               style: TextStyle(color: Colors.white54),
               textAlign: TextAlign.center,
             ),
