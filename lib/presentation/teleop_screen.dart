@@ -20,12 +20,13 @@ class TeleopScreen extends StatelessWidget {
             foregroundColor: Colors.white,
             title: const Text('TurtleBot ROS 2 BLE Teleop'),
             actions: [
-              if (controller.isConnected)
+              if (controller.isConnected) ...[
+                _buildBatteryIndicator(),
                 IconButton(
                   icon: const Icon(Icons.bluetooth_disabled, color: Colors.redAccent),
                   onPressed: controller.disconnectFromRobot,
-                )
-              else
+                ),
+              ] else
                 IconButton(
                   icon: const Icon(Icons.search, color: Colors.cyanAccent),
                   onPressed: controller.scanDevices,
@@ -54,6 +55,48 @@ class TeleopScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildBatteryIndicator() {
+    final int? level = controller.batteryLevel;
+    final IconData icon;
+    final Color color;
+
+    if (level == null) {
+      icon = Icons.battery_unknown;
+      color = Colors.white54;
+    } else if (level >= 80) {
+      icon = Icons.battery_full;
+      color = Colors.greenAccent;
+    } else if (level >= 50) {
+      icon = Icons.battery_5_bar;
+      color = Colors.greenAccent;
+    } else if (level >= 20) {
+      icon = Icons.battery_3_bar;
+      color = Colors.amberAccent;
+    } else {
+      icon = Icons.battery_alert;
+      color = Colors.redAccent;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6.0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(width: 4),
+          Text(
+            level != null ? '$level%' : '--%',
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

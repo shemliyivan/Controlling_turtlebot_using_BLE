@@ -9,6 +9,7 @@ class MockBleService implements IBleTransport {
   RawDatagramSocket? _txSocket;
   RawDatagramSocket? _rxFeedbackSocket;
   final StreamController<String> _feedbackController = StreamController<String>.broadcast();
+  final StreamController<int?> _batteryController = StreamController<int?>.broadcast();
 
   InternetAddress get _targetAddress =>
       InternetAddress(Platform.isAndroid ? '10.0.2.2' : '127.0.0.1');
@@ -21,6 +22,9 @@ class MockBleService implements IBleTransport {
 
   @override
   Stream<String> get feedbackStream => _feedbackController.stream;
+
+  @override
+  Stream<int?> get batteryLevelStream => _batteryController.stream;
 
   @override
   Stream<List<BleDeviceDto>> get scanResults => Stream.value([
@@ -55,6 +59,7 @@ class MockBleService implements IBleTransport {
 
     _connected = true;
     _feedbackController.add("ACK:READY;V:0.00;W:0.00");
+    _batteryController.add(85);
   }
 
   @override
@@ -64,6 +69,7 @@ class MockBleService implements IBleTransport {
     _txSocket = null;
     _rxFeedbackSocket = null;
     _connected = false;
+    _batteryController.add(null);
   }
 
   @override

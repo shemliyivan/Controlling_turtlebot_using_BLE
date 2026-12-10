@@ -7,23 +7,32 @@ import '../domain/interfaces/i_ble_transport.dart';
 import '../domain/models/twist_command.dart';
 
 class BleTransportService implements IBleTransport {
-  // UUID сервісу та двох характеристик (Write + Notify)
-  static const String serviceUuid  = "0000ffe0-0000-1000-8000-00805f9b34fb";
-  static const String txCharUuid   = "0000ffe1-0000-1000-8000-00805f9b34fb"; // Телефон -> Робот
-  static const String rxCharUuid   = "0000ffe2-0000-1000-8000-00805f9b34fb"; // Робот -> Телефон (Feedback)(типу того)
+  // UUID сервісу керування та двох характеристик (Write + Notify)
+  static const String serviceUuid        = "0000ffe0-0000-1000-8000-00805f9b34fb";
+  static const String txCharUuid         = "0000ffe1-0000-1000-8000-00805f9b34fb"; // Телефон -> Робот
+  static const String rxCharUuid         = "0000ffe2-0000-1000-8000-00805f9b34fb"; // Робот -> Телефон (Feedback)
+  // Стандартний Bluetooth SIG Battery Service (BAS): 0x180F / Battery Level 0x2A19
+  static const String batteryServiceUuid = "0000180f-0000-1000-8000-00805f9b34fb";
+  static const String batteryCharUuid    = "00002a19-0000-1000-8000-00805f9b34fb";
 
   BluetoothDevice? _connectedDevice;
   BluetoothCharacteristic? _txCharacteristic;
   BluetoothCharacteristic? _rxCharacteristic;
+  BluetoothCharacteristic? _batteryCharacteristic;
   StreamSubscription<List<int>>? _notifySub;
+  StreamSubscription<List<int>>? _batteryNotifySub;
 
   final StreamController<String> _feedbackController = StreamController<String>.broadcast();
+  final StreamController<int?> _batteryController = StreamController<int?>.broadcast();
 
   @override
   bool get isConnected => _connectedDevice != null && _txCharacteristic != null;
 
   @override
   Stream<String> get feedbackStream => _feedbackController.stream;
+
+  @override
+  Stream<int?> get batteryLevelStream => _batteryController.stream;
 
   @override
   Stream<List<BleDeviceDto>> get scanResults {
@@ -98,10 +107,13 @@ class BleTransportService implements IBleTransport {
     _connectedDevice = device;
     _txCharacteristic = null;
     _rxCharacteristic = null;
+    _batteryCharacteristic = null;
 
     final targetService = Guid(serviceUuid);
     final targetTx = Guid(txCharUuid);
     final targetRx = Guid(rxCharUuid);
+    final targetBatteryService = Guid(batteryServiceUuid);
+    final targetBatteryChar = Guid(batteryCharUuid);
 
     final services = await device.discoverServices();
     for (final service in services) {
@@ -111,6 +123,12 @@ class BleTransportService implements IBleTransport {
             _txCharacteristic = char;
           } else if (char.uuid == targetRx) {
             _rxCharacteristic = char;
+          }
+        }
+      } else if (service.uuid == targetBatteryService) {
+        for (final char in service.characteristics) {
+          if (char.uuid == targetBatteryChar) {
+            _batteryCharacteristic = char;
           }
         }
       }
@@ -131,16 +149,42 @@ class BleTransportService implements IBleTransport {
         }
       });
     }
+
+    // Якщо знайдено стандартний Battery Service (0x180F / 0x2A19) — читаємо заряд і підписуємось на Notify
+    if (_batteryCharacteristic != null) {
+      try {
+        if (_batteryCharacteristic!.properties.read) {
+          final initial = await _batteryCharacteristic!.read();
+          if (initial.isNotEmpty) {
+            _batteryController.add(initial.first.clamp(0, 100));
+          }
+        }
+        if (_batteryCharacteristic!.properties.notify) {
+          await _batteryCharacteristic!.setNotifyValue(true);
+          _batteryNotifySub = _batteryCharacteristic!.onValueReceived.listen((bytes) {
+            if (bytes.isNotEmpty) {
+              _batteryController.add(bytes.first.clamp(0, 100));
+            }
+          });
+        }
+      } catch (_) {
+        // Не зриваємо підключення керування, якщо батарея тимчасово недоступна
+      }
+    }
   }
 
   @override
   Future<void> disconnect() async {
     await _notifySub?.cancel();
     _notifySub = null;
+    await _batteryNotifySub?.cancel();
+    _batteryNotifySub = null;
     await _connectedDevice?.disconnect();
     _connectedDevice = null;
     _txCharacteristic = null;
     _rxCharacteristic = null;
+    _batteryCharacteristic = null;
+    _batteryController.add(null);
   }
 
   @override

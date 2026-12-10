@@ -11,6 +11,7 @@ class BleDeviceDto {
 abstract interface class IBleTransport {
   Stream<List<BleDeviceDto>> get scanResults;
   Stream<String> get feedbackStream;
+  Stream<int?> get batteryLevelStream;
   bool get isConnected;
 
   Future<void> startScan();

@@ -13,6 +13,7 @@ It acts as the **BLE Central (GATT Client)** counterpart to the onboard ROS 2 C+
 - **3 Speed Presets:** One-tap cyclic speed scaling — **25% (Precision)**, **50% (Normal, default)**, and **100% (Maximum)** — with color-coded UI indication.
 - **Low-Latency Transmission & Safe Stop:** Uses `Write Without Response` at up to **20 Hz** (50 ms rate limiter), with an immediate bypass for stop commands (`V:0.00;W:0.00`) upon releasing the joystick or disconnecting.
 - **Real-Time Telemetry Banner:** Displays connection status, live outgoing command frames (`TX`), and incoming robot motion-state feedback (`RX`) received via **BLE Notify**.
+- **Live Battery Level Indicator:** Reads and subscribes to the standard Bluetooth SIG **Battery Service (`0x180F` / `0x2A19`)** and renders a color-coded battery icon and percentage (`%`) in the top `AppBar`.
 - **Offline Mock Transport:** Includes a UDP-based `MockBleService` for UI and protocol debugging without hardware Bluetooth.
 
 ---
@@ -53,9 +54,11 @@ The app connects to a peripheral advertising local name **`TurtleBot-BLE`** with
 
 | Entity | 128-bit UUID | Properties | Direction | Frame Format / Example |
 | :--- | :--- | :--- | :--- | :--- |
-| **GATT Service** | `0000ffe0-0000-1000-8000-00805f9b34fb` | Primary | — | — |
+| **GATT Service (Control)** | `0000ffe0-0000-1000-8000-00805f9b34fb` | Primary | — | — |
 | **TX Characteristic** | `0000ffe1-0000-1000-8000-00805f9b34fb` | `write`, `write-without-response` | App → Robot | `V:<linear>;W:<angular>\n` (e.g. `V:0.11;W:-1.42\n`, ≤ 20 bytes) |
 | **RX Characteristic** | `0000ffe2-0000-1000-8000-00805f9b34fb` | `notify`, `read` | Robot → App | `ACK:<STATE>;V:<v>;W:<w>` (e.g. `ACK:MANEUVER;V:0.11;W:-1.42`) |
+| **Battery Service (SIG BAS)** | `0000180f-0000-1000-8000-00805f9b34fb` | Primary | — | — |
+| **Battery Level** | `00002a19-0000-1000-8000-00805f9b34fb` | `read`, `notify` | Robot → App | 1-byte `uint8` (`0–100`, e.g. `0x53` = `83%`) |
 
 Recognized kinematic feedback states (`<STATE>`): `STOPPED`, `FORWARD`, `BACKWARD`, `TURN_LEFT`, `TURN_RIGHT`, `MANEUVER`.
 
@@ -124,7 +127,7 @@ flutter build apk --release
 2. Open **TurtleBot ROS 2 BLE Teleop** on your Android phone or Linux PC.
 3. Tap the **Search** icon in the top-right corner and grant Bluetooth permissions if prompted.
 4. Locate **`TurtleBot-BLE`** in the scan list and tap **«Підключити»**.
-5. Select the desired speed preset (`25%`, `50%`, or `100%`) and use the virtual joystick to drive the robot while monitoring live `TX` and `RX` telemetry.
+5. Select the desired speed preset (`25%`, `50%`, or `100%`) and use the virtual joystick to drive the robot while monitoring live `TX`/`RX` telemetry and the battery indicator in the top bar.
 6. Release the joystick to stop immediately, or tap the red **Disconnect** icon (which sends a `V:0.00;W:0.00` stop command before closing the BLE link).
 
 ---
